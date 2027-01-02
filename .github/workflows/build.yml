@@ -1,0 +1,66 @@
+name: Build Releases
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller
+      - name: Run unit tests
+        run: python -m unittest discover -s tests -v
+      - name: Build Formula3D.exe
+        run: pyinstaller --noconfirm --clean Formula3D.spec
+      - name: Upload Formula3D.exe artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Formula3D-windows-x64
+          path: dist/Formula3D.exe
+      - name: Attach Formula3D.exe to Release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload "${{ github.event.release.tag_name }}" dist/Formula3D.exe --clobber
+
+  build-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller
+      - name: Run unit tests
+        run: python -m unittest discover -s tests -v
+      - name: Build Formula3D-linux-x86_64
+        run: |
+          pyinstaller --noconfirm --clean Formula3D.spec
+          mv dist/Formula3D dist/Formula3D-linux-x86_64
+      - name: Upload Formula3D-linux-x86_64 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Formula3D-linux-x86_64
+          path: dist/Formula3D-linux-x86_64
+      - name: Attach Formula3D-linux-x86_64 to Release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload "${{ github.event.release.tag_name }}" dist/Formula3D-linux-x86_64 --clobber
